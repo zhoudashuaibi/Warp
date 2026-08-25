@@ -15,16 +15,20 @@ RUN set -eux; \
       arm64) arch="arm64" ;; \
       *) echo "unsupported architecture: ${TARGETARCH}" >&2; exit 1 ;; \
     esac; \
-    curl -fsSL --retry 5 -o /tmp/wireproxy.tar.gz \
+    fetch() { \
+      curl -fsSL --connect-timeout 15 --speed-time 30 --speed-limit 10240 \
+        --retry 8 --retry-all-errors -o "$1" "$2"; \
+    }; \
+    fetch /tmp/wireproxy.tar.gz \
       "${GH_PROXY}https://github.com/windtf/wireproxy/releases/download/${WIREPROXY_VERSION}/wireproxy_linux_${arch}.tar.gz"; \
     mkdir -p /tmp/wireproxy; \
     tar -xzf /tmp/wireproxy.tar.gz -C /tmp/wireproxy; \
     find /tmp/wireproxy -type f -name wireproxy -exec mv {} /usr/local/bin/wireproxy \; ; \
-    curl -fsSL --retry 5 -o /usr/local/bin/wgcf \
+    fetch /usr/local/bin/wgcf \
       "${GH_PROXY}https://github.com/ViRb3/wgcf/releases/download/${WGCF_VERSION}/wgcf_${WGCF_VERSION#v}_linux_${arch}"; \
     chmod +x /usr/local/bin/wireproxy /usr/local/bin/wgcf; \
     rm -rf /tmp/wireproxy /tmp/wireproxy.tar.gz; \
-    wireproxy -v; wgcf --version
+    wireproxy -v; wgcf help > /dev/null
 
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
