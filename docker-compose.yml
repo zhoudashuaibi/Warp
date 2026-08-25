@@ -1,0 +1,92 @@
+services:
+  # 统一入口：对外 HTTP + SOCKS5 代理，带认证，出口在 WARP 节点间轮询
+  gateway:
+    build:
+      context: ./gateway
+    image: warp-pool/gateway:latest
+    container_name: warp-pool-gateway
+    restart: unless-stopped
+    environment:
+      LISTEN: ":2080"
+      STATUS_LISTEN: ":8081"
+      UPSTREAMS: "socks5://warp-1:1080,socks5://warp-2:1080,socks5://warp-3:1080,socks5://warp-4:1080"
+      PROXY_USER: "${PROXY_USER:-}"
+      PROXY_PASS: "${PROXY_PASS:-}"
+      HEALTH_URL: "${HEALTH_URL:-https://www.cloudflare.com/cdn-cgi/trace}"
+      HEALTH_INTERVAL: "${HEALTH_INTERVAL:-60s}"
+      DIAL_TIMEOUT: "${DIAL_TIMEOUT:-15s}"
+    ports:
+      # 对外代理端口（HTTP 与 SOCKS5 同端口）
+      - "${PROXY_PORT:-2080}:2080"
+      # 状态页只绑 127.0.0.1，避免公网暴露；需要外网访问改成 "0.0.0.0"
+      - "127.0.0.1:${STATUS_PORT:-8081}:8081"
+    depends_on:
+      - warp-1
+      - warp-2
+      - warp-3
+      - warp-4
+
+  # ---------------- WARP 出口节点 ----------------
+  # 每个节点 = 一个独立 WARP 账号 + 一条用户态 WireGuard 隧道
+  # REGISTER_DELAY 只在首次注册账号时生效（错开注册避免 Cloudflare 限流）
+  warp-1:
+    build:
+      context: .
+      args:
+        GH_PROXY: "${GH_PROXY:-}"
+    image: warp-pool/warp-node:latest
+    restart: unless-stopped
+    environment:
+      REGISTER_DELAY: "0"
+      WARP_LICENSE: "${WARP_LICENSE:-}"
+      WARP_ENDPOINT: "${WARP_ENDPOINT:-}"
+    volumes:
+      - warp-data-1:/data
+
+  warp-2:
+    build:
+      context: .
+      args:
+        GH_PROXY: "${GH_PROXY:-}"
+    image: warp-pool/warp-node:latest
+    restart: unless-stopped
+    environment:
+      REGISTER_DELAY: "8"
+      WARP_LICENSE: "${WARP_LICENSE:-}"
+      WARP_ENDPOINT: "${WARP_ENDPOINT:-}"
+    volumes:
+      - warp-data-2:/data
+
+  warp-3:
+    build:
+      context: .
+      args:
+        GH_PROXY: "${GH_PROXY:-}"
+    image: warp-pool/warp-node:latest
+    restart: unless-stopped
+    environment:
+      REGISTER_DELAY: "16"
+      WARP_LICENSE: "${WARP_LICENSE:-}"
+      WARP_ENDPOINT: "${WARP_ENDPOINT:-}"
+    volumes:
+      - warp-data-3:/data
+
+  warp-4:
+    build:
+      context: .
+      args:
+        GH_PROXY: "${GH_PROXY:-}"
+    image: warp-pool/warp-node:latest
+    restart: unless-stopped
+    environment:
+      REGISTER_DELAY: "24"
+      WARP_LICENSE: "${WARP_LICENSE:-}"
+      WARP_ENDPOINT: "${WARP_ENDPOINT:-}"
+    volumes:
+      - warp-data-4:/data
+
+volumes:
+  warp-data-1:
+  warp-data-2:
+  warp-data-3:
+  warp-data-4:
